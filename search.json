@@ -1,0 +1,100 @@
+[
+  {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "How many threes before you can trust a shooter?",
+    "section": "",
+    "text": "Code\nlibrary(hoopR)\nlibrary(tidyverse)\nlibrary(knitr)\ntheme_set(theme_minimal(base_size = 13))"
+  },
+  {
+    "objectID": "index.html#the-short-version",
+    "href": "index.html#the-short-version",
+    "title": "How many threes before you can trust a shooter?",
+    "section": "The short version",
+    "text": "The short version\n[2-3 sentences, no jargon. Lead with the finding. Example shape: “A player who shoots 39% on 100 attempts is probably closer to a 36% shooter. That few shots is mostly luck. Players need roughly 260 attempts before their own numbers count as much as the league average in the estimate.” Replace 260 with the fitted number.]"
+  },
+  {
+    "objectID": "index.html#the-problem",
+    "href": "index.html#the-problem",
+    "title": "How many threes before you can trust a shooter?",
+    "section": "The problem",
+    "text": "The problem\nRaw shooting percentages from small samples are unreliable, and treating them at face value leads to bad decisions. [Explain in your words, with one basketball example a coach would recognize.]"
+  },
+  {
+    "objectID": "index.html#data",
+    "href": "index.html#data",
+    "title": "How many threes before you can trust a shooter?",
+    "section": "Data",
+    "text": "Data\nRegular-season player box scores from hoopR, aggregated to player-seasons. [Note source, seasons covered, and that “attempts” means 3PA.]\n\n\nCode\ndir.create(\"data\", showWarnings = FALSE)\ncache &lt;- \"data/player_season.rds\"\n\nif (file.exists(cache)) {\n  player_season &lt;- readRDS(cache)\n} else {\n  box &lt;- load_nba_player_box(seasons = 2015:2025)\n  player_season &lt;- box |&gt;\n    filter(season_type == 2) |&gt;\n    mutate(fg3m = as.numeric(three_point_field_goals_made),\n           fg3a = as.numeric(three_point_field_goals_attempted)) |&gt;\n    filter(!is.na(fg3a)) |&gt;\n    group_by(season, athlete_id, athlete_display_name) |&gt;\n    summarise(fg3m = sum(fg3m), fg3a = sum(fg3a), games = n(), .groups = \"drop\") |&gt;\n    filter(fg3a &gt; 0) |&gt;\n    mutate(raw = fg3m / fg3a)\n  saveRDS(player_season, cache)\n}"
+  },
+  {
+    "objectID": "index.html#why-raw-percentages-mislead",
+    "href": "index.html#why-raw-percentages-mislead",
+    "title": "How many threes before you can trust a shooter?",
+    "section": "Why raw percentages mislead",
+    "text": "Why raw percentages mislead\n\n\nCode\nggplot(player_season, aes(fg3a, raw)) +\n  geom_point(alpha = 0.25) +\n  scale_x_log10() +\n  labs(x = \"Three-point attempts in season (log scale)\", y = \"Raw 3P%\",\n       title = \"Raw 3P% is mostly noise at low attempts\")\n\n\n\n\n\n\n\n\n\n[One sentence on what the funnel shows.]"
+  },
+  {
+    "objectID": "index.html#the-model",
+    "href": "index.html#the-model",
+    "title": "How many threes before you can trust a shooter?",
+    "section": "The model",
+    "text": "The model\nEach player has a hidden true 3P% talent. His makes are binomial given that talent. Talent across the league follows a beta distribution (the prior), estimated from the data. Combining a player’s results with the prior gives a weighted average of his raw percentage and the league mean. More attempts means more weight on him.\n\n\nCode\nfit_beta_prior &lt;- function(x, n) {\n  nll &lt;- function(par) {\n    a &lt;- exp(par[1]); b &lt;- exp(par[2])\n    -sum(lchoose(n, x) + lbeta(x + a, n - x + b) - lbeta(a, b))\n  }\n  est &lt;- optim(c(log(3), log(5)), nll)\n  exp(est$par) |&gt; set_names(c(\"a\", \"b\"))\n}\n\ntrain &lt;- player_season |&gt; filter(season &lt;= 2022)   # prior fit on training seasons only\nprior &lt;- fit_beta_prior(train$fg3m, train$fg3a)\n\na0 &lt;- prior[[\"a\"]]; b0 &lt;- prior[[\"b\"]]\nprior_mean &lt;- a0 / (a0 + b0)\nprior_n    &lt;- a0 + b0\ntalent_sd  &lt;- sqrt(prior_mean * (1 - prior_mean) / (prior_n + 1))\n\n\nThe fitted league mean is 35.1%, the prior is worth about 259 attempts, and true talent has a standard deviation of about 3 points. At 259 attempts a player’s own data and the prior carry equal weight. That is a gradual handoff, not a cutoff.\n\n\nCode\nposterior &lt;- function(df, prior) {\n  a &lt;- prior[[\"a\"]]; b &lt;- prior[[\"b\"]]\n  df |&gt;\n    mutate(post_mean = (a + fg3m) / (a + b + fg3a),\n           lo = qbeta(0.05, a + fg3m, b + fg3a - fg3m),\n           hi = qbeta(0.95, a + fg3m, b + fg3a - fg3m))\n}\nps &lt;- posterior(player_season, prior)\nlatest &lt;- max(ps$season)\n\nps |&gt;\n  filter(season == latest, fg3a &gt;= 30) |&gt;\n  ggplot(aes(raw, post_mean, color = fg3a)) +\n  geom_abline(linetype = 2) +\n  geom_point(alpha = 0.7) +\n  scale_color_viridis_c(trans = \"log10\", name = \"3PA\") +\n  labs(x = \"Raw 3P%\", y = \"Shrunk estimate\",\n       title = paste(\"Season\", latest, \": low-volume shooters are pulled hardest toward the mean\"))"
+  },
+  {
+    "objectID": "index.html#who-regresses-the-most",
+    "href": "index.html#who-regresses-the-most",
+    "title": "How many threes before you can trust a shooter?",
+    "section": "Who regresses the most?",
+    "text": "Who regresses the most?\n\n\nCode\nps |&gt;\n  filter(season == latest, fg3a &gt;= 150) |&gt;\n  mutate(gap = raw - post_mean) |&gt;\n  arrange(desc(gap)) |&gt;\n  slice_head(n = 10) |&gt;\n  transmute(Player = athlete_display_name, Attempts = fg3a,\n            Raw = scales::percent(raw, 0.1),\n            Estimate = scales::percent(post_mean, 0.1),\n            `90% interval` = paste0(scales::percent(lo, 0.1), \" to \", scales::percent(hi, 0.1))) |&gt;\n  kable()\n\n\n\n\n\nPlayer\nAttempts\nRaw\nEstimate\n90% interval\n\n\n\n\nSeth Curry\n182\n45.6%\n39.4%\n35.6% to 43.3%\n\n\nAaron Gordon\n172\n43.6%\n38.5%\n34.7% to 42.4%\n\n\nVit Krejci\n206\n43.7%\n38.9%\n35.2% to 42.6%\n\n\nNicolas Batum\n203\n43.3%\n38.7%\n35.0% to 42.5%\n\n\nAaron Nesmith\n195\n43.1%\n38.5%\n34.8% to 42.3%\n\n\nTy Jerome\n253\n43.9%\n39.4%\n35.9% to 43.0%\n\n\nAlec Burks\n207\n42.5%\n38.4%\n34.7% to 42.1%\n\n\nDomantas Sabonis\n156\n41.7%\n37.5%\n33.7% to 41.5%\n\n\nLuke Kennard\n261\n43.3%\n39.2%\n35.7% to 42.7%\n\n\nTaurean Prince\n340\n43.8%\n40.0%\n36.8% to 43.3%\n\n\n\n\n\n[Frame as estimates with intervals, not predictions. Don’t over-interpret individual names.]"
+  },
+  {
+    "objectID": "index.html#does-it-work-out-of-sample-test",
+    "href": "index.html#does-it-work-out-of-sample-test",
+    "title": "How many threes before you can trust a shooter?",
+    "section": "Does it work? Out-of-sample test",
+    "text": "Does it work? Out-of-sample test\nThe prior was fit on seasons through 2022. For each player-season from 2023 on, I compare how well each method predicts the same player’s raw 3P% the following season, weighting by next season’s attempts.\n\n\nCode\nnext_season &lt;- player_season |&gt;\n  transmute(athlete_id, season = season - 1, next_raw = raw, next_a = fg3a)\n\nval &lt;- ps |&gt;\n  select(athlete_id, season, raw, post_mean) |&gt;\n  inner_join(next_season, by = c(\"athlete_id\", \"season\")) |&gt;\n  filter(season &gt;= 2023)\n\nwrmse &lt;- function(pred) sqrt(weighted.mean((pred - val$next_raw)^2, val$next_a))\n\n# Luck in the target: error a perfect model would still show (approximate;\n# uses the model's own estimates as stand-in for true talent)\nnoise_floor &lt;- sqrt(weighted.mean(val$post_mean * (1 - val$post_mean) / val$next_a, val$next_a))\n\nresults &lt;- tibble(\n  Method = c(\"Raw 3P%\", \"League average only\", \"Shrunk estimate\"),\n  RMSE = c(wrmse(val$raw), wrmse(rep(prior_mean, nrow(val))), wrmse(val$post_mean))\n) |&gt;\n  mutate(`Talent error` = sqrt(pmax(RMSE^2 - noise_floor^2, 0)))\n\nresults |&gt;\n  mutate(across(where(is.numeric), ~ round(100 * .x, 2))) |&gt;\n  kable(caption = \"Percentage points. Noise floor shown separately below.\")\n\n\n\nPercentage points. Noise floor shown separately below.\n\n\nMethod\nRMSE\nTalent error\n\n\n\n\nRaw 3P%\n5.88\n4.77\n\n\nLeague average only\n4.65\n3.12\n\n\nShrunk estimate\n4.14\n2.29\n\n\n\n\n\nThe noise floor is 3.45 points. It is the error a perfect model would still show, because next season’s raw percentage has its own luck baked in. “Talent error” removes it. [Interpret: raw did worse than guessing the league average. Say why in your own words.]"
+  },
+  {
+    "objectID": "index.html#does-adding-earlier-seasons-help",
+    "href": "index.html#does-adding-earlier-seasons-help",
+    "title": "How many threes before you can trust a shooter?",
+    "section": "Does adding earlier seasons help?",
+    "text": "Does adding earlier seasons help?\n\n\nCode\nbuild_pooled &lt;- function(w, ps, prior) {\n  a &lt;- prior[[\"a\"]]; b &lt;- prior[[\"b\"]]\n  base &lt;- ps |&gt; select(athlete_id, season, fg3m, fg3a)\n  lag1 &lt;- base |&gt; mutate(season = season + 1) |&gt; rename(m1 = fg3m, a1 = fg3a)\n  lag2 &lt;- base |&gt; mutate(season = season + 2) |&gt; rename(m2 = fg3m, a2 = fg3a)\n  base |&gt;\n    left_join(lag1, by = c(\"athlete_id\", \"season\")) |&gt;\n    left_join(lag2, by = c(\"athlete_id\", \"season\")) |&gt;\n    mutate(across(c(m1, a1, m2, a2), ~ replace_na(.x, 0)),\n           post_mean = (a + fg3m + w * m1 + w^2 * m2) /\n                       (a + b + fg3a + w * a1 + w^2 * a2)) |&gt;\n    select(athlete_id, season, post_mean)\n}\n\neval_w &lt;- function(w, seasons) {\n  d &lt;- build_pooled(w, player_season, prior) |&gt;\n    inner_join(next_season, by = c(\"athlete_id\", \"season\")) |&gt;\n    filter(season %in% seasons)\n  sqrt(weighted.mean((d$post_mean - d$next_raw)^2, d$next_a))\n}\n\ntibble(w = c(0, 0.25, 0.5, 0.75, 1)) |&gt;\n  mutate(`Tuning seasons (2017-22)` = map_dbl(w, eval_w, seasons = 2017:2022),\n         `Test seasons (2023-24)`   = map_dbl(w, eval_w, seasons = 2023:2024)) |&gt;\n  mutate(across(-w, ~ round(100 * .x, 2))) |&gt;\n  kable(caption = \"w = 0 is the single-season model. RMSE in percentage points.\")\n\n\n\nw = 0 is the single-season model. RMSE in percentage points.\n\n\nw\nTuning seasons (2017-22)\nTest seasons (2023-24)\n\n\n\n\n0.00\n4.35\n4.14\n\n\n0.25\n4.25\n4.08\n\n\n0.50\n4.20\n4.05\n\n\n0.75\n4.18\n4.05\n\n\n1.00\n4.18\n4.06\n\n\n\n\n\n[Interpret honestly: the gain is modest, and the data can’t pin down an exact best w.]"
+  },
+  {
+    "objectID": "index.html#limitations",
+    "href": "index.html#limitations",
+    "title": "How many threes before you can trust a shooter?",
+    "section": "Limitations",
+    "text": "Limitations\n\nShot quality is ignored (catch-and-shoot and off-the-dribble threes count the same).\nOne prior for all players. Position and role likely matter.\nTalent is treated as nearly static, and the decay weight is a heuristic.\nSurvivorship: only players who shot next season are in the test, which may flatter absolute error.\nThe test covers only two season transitions.\nThe noise floor is approximate."
+  },
+  {
+    "objectID": "index.html#whats-next",
+    "href": "index.html#whats-next",
+    "title": "How many threes before you can trust a shooter?",
+    "section": "What’s next",
+    "text": "What’s next\n[One or two sentences. For example, a state-space model where talent evolves across seasons.]"
+  },
+  {
+    "objectID": "index.html#code-and-data",
+    "href": "index.html#code-and-data",
+    "title": "How many threes before you can trust a shooter?",
+    "section": "Code and data",
+    "text": "Code and data\nCode: [LINK TO GITHUB REPO]. Data: ESPN box scores via the hoopR package."
+  },
+  {
+    "objectID": "Basketball Products.html",
+    "href": "Basketball Products.html",
+    "title": "Basketball Products",
+    "section": "",
+    "text": "Quarto enables you to weave together content and executable code into a finished document. To learn more about Quarto see https://quarto.org.\n\n\nCode\n1 + 1\n\n\n[1] 2"
+  },
+  {
+    "objectID": "Basketball Products.html#quarto",
+    "href": "Basketball Products.html#quarto",
+    "title": "Basketball Products",
+    "section": "",
+    "text": "Quarto enables you to weave together content and executable code into a finished document. To learn more about Quarto see https://quarto.org.\n\n\nCode\n1 + 1\n\n\n[1] 2"
+  }
+]
