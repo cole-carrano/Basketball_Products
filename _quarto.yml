@@ -1,0 +1,16 @@
+project:
+  type: website
+
+execute:
+  freeze: auto     # re-run code only when a chunk changes; saves results in _freeze/
+  warning: false
+  message: false
+
+website:
+  title: "NBA 3P% Shrinkage"
+
+format:
+  html:
+    theme: cosmo
+    code-fold: true
+    toc: true

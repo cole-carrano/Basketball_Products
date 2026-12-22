@@ -1,0 +1,213 @@
+---
+title: "How many threes before you can trust a shooter?"
+subtitle: "Shrinkage estimates of NBA three-point talent"
+author: "Cole Carrano"
+date: 12/21/2026
+---
+
+```{=html}
+<!--
+BEFORE PUBLISHING:
+1. This file was written without being run. Render it from a fresh R session and fix anything that breaks.
+2. Check hoopR column names (names(box)) and what "season" means (I believe 2025 = 2024-25; verify).
+3. Sanity-check a few players you know against the output.
+4. Replace every [BRACKETED] placeholder with your own words.
+-->
+```
+
+```{r setup}
+library(hoopR)
+library(tidyverse)
+library(knitr)
+theme_set(theme_minimal(base_size = 13))
+```
+
+## The short version
+
+\[2-3 sentences, no jargon. Lead with the finding. Example shape: "A player who shoots 39% on 100 attempts is probably closer to a 36% shooter. That few shots is mostly luck. Players need roughly `r 260` attempts before their own numbers count as much as the league average in the estimate." Replace 260 with the fitted number.\]
+
+## The problem
+
+Raw shooting percentages from small samples are unreliable, and treating them at face value leads to bad decisions. \[Explain in your words, with one basketball example a coach would recognize.\]
+
+## Data
+
+Regular-season player box scores from `hoopR`, aggregated to player-seasons. \[Note source, seasons covered, and that "attempts" means 3PA.\]
+
+```{r data}
+dir.create("data", showWarnings = FALSE)
+cache <- "data/player_season.rds"
+
+if (file.exists(cache)) {
+  player_season <- readRDS(cache)
+} else {
+  box <- load_nba_player_box(seasons = 2015:2025)
+  player_season <- box |>
+    filter(season_type == 2) |>
+    mutate(fg3m = as.numeric(three_point_field_goals_made),
+           fg3a = as.numeric(three_point_field_goals_attempted)) |>
+    filter(!is.na(fg3a)) |>
+    group_by(season, athlete_id, athlete_display_name) |>
+    summarise(fg3m = sum(fg3m), fg3a = sum(fg3a), games = n(), .groups = "drop") |>
+    filter(fg3a > 0) |>
+    mutate(raw = fg3m / fg3a)
+  saveRDS(player_season, cache)
+}
+```
+
+## Why raw percentages mislead
+
+```{r funnel}
+ggplot(player_season, aes(fg3a, raw)) +
+  geom_point(alpha = 0.25) +
+  scale_x_log10() +
+  labs(x = "Three-point attempts in season (log scale)", y = "Raw 3P%",
+       title = "Raw 3P% is mostly noise at low attempts")
+```
+
+\[One sentence on what the funnel shows.\]
+
+## The model
+
+Each player has a hidden true 3P% talent. His makes are binomial given that talent. Talent across the league follows a beta distribution (the prior), estimated from the data. Combining a player's results with the prior gives a weighted average of his raw percentage and the league mean. More attempts means more weight on him.
+
+```{r prior}
+fit_beta_prior <- function(x, n) {
+  nll <- function(par) {
+    a <- exp(par[1]); b <- exp(par[2])
+    -sum(lchoose(n, x) + lbeta(x + a, n - x + b) - lbeta(a, b))
+  }
+  est <- optim(c(log(3), log(5)), nll)
+  exp(est$par) |> set_names(c("a", "b"))
+}
+
+train <- player_season |> filter(season <= 2022)   # prior fit on training seasons only
+prior <- fit_beta_prior(train$fg3m, train$fg3a)
+
+a0 <- prior[["a"]]; b0 <- prior[["b"]]
+prior_mean <- a0 / (a0 + b0)
+prior_n    <- a0 + b0
+talent_sd  <- sqrt(prior_mean * (1 - prior_mean) / (prior_n + 1))
+```
+
+The fitted league mean is **`r round(100 * prior_mean, 1)`%**, the prior is worth about **`r round(prior_n)` attempts**, and true talent has a standard deviation of about **`r round(100 * talent_sd, 1)` points**. At `r round(prior_n)` attempts a player's own data and the prior carry equal weight. That is a gradual handoff, not a cutoff.
+
+```{r posterior}
+posterior <- function(df, prior) {
+  a <- prior[["a"]]; b <- prior[["b"]]
+  df |>
+    mutate(post_mean = (a + fg3m) / (a + b + fg3a),
+           lo = qbeta(0.05, a + fg3m, b + fg3a - fg3m),
+           hi = qbeta(0.95, a + fg3m, b + fg3a - fg3m))
+}
+ps <- posterior(player_season, prior)
+latest <- max(ps$season)
+
+ps |>
+  filter(season == latest, fg3a >= 30) |>
+  ggplot(aes(raw, post_mean, color = fg3a)) +
+  geom_abline(linetype = 2) +
+  geom_point(alpha = 0.7) +
+  scale_color_viridis_c(trans = "log10", name = "3PA") +
+  labs(x = "Raw 3P%", y = "Shrunk estimate",
+       title = paste("Season", latest, ": low-volume shooters are pulled hardest toward the mean"))
+```
+
+## Who regresses the most?
+
+```{r hook}
+ps |>
+  filter(season == latest, fg3a >= 150) |>
+  mutate(gap = raw - post_mean) |>
+  arrange(desc(gap)) |>
+  slice_head(n = 10) |>
+  transmute(Player = athlete_display_name, Attempts = fg3a,
+            Raw = scales::percent(raw, 0.1),
+            Estimate = scales::percent(post_mean, 0.1),
+            `90% interval` = paste0(scales::percent(lo, 0.1), " to ", scales::percent(hi, 0.1))) |>
+  kable()
+```
+
+\[Frame as estimates with intervals, not predictions. Don't over-interpret individual names.\]
+
+## Does it work? Out-of-sample test
+
+The prior was fit on seasons through 2022. For each player-season from 2023 on, I compare how well each method predicts the same player's raw 3P% the following season, weighting by next season's attempts.
+
+```{r validation}
+next_season <- player_season |>
+  transmute(athlete_id, season = season - 1, next_raw = raw, next_a = fg3a)
+
+val <- ps |>
+  select(athlete_id, season, raw, post_mean) |>
+  inner_join(next_season, by = c("athlete_id", "season")) |>
+  filter(season >= 2023)
+
+wrmse <- function(pred) sqrt(weighted.mean((pred - val$next_raw)^2, val$next_a))
+
+# Luck in the target: error a perfect model would still show (approximate;
+# uses the model's own estimates as stand-in for true talent)
+noise_floor <- sqrt(weighted.mean(val$post_mean * (1 - val$post_mean) / val$next_a, val$next_a))
+
+results <- tibble(
+  Method = c("Raw 3P%", "League average only", "Shrunk estimate"),
+  RMSE = c(wrmse(val$raw), wrmse(rep(prior_mean, nrow(val))), wrmse(val$post_mean))
+) |>
+  mutate(`Talent error` = sqrt(pmax(RMSE^2 - noise_floor^2, 0)))
+
+results |>
+  mutate(across(where(is.numeric), ~ round(100 * .x, 2))) |>
+  kable(caption = "Percentage points. Noise floor shown separately below.")
+```
+
+The noise floor is **`r round(100 * noise_floor, 2)` points**. It is the error a perfect model would still show, because next season's raw percentage has its own luck baked in. "Talent error" removes it. \[Interpret: raw did worse than guessing the league average. Say why in your own words.\]
+
+## Does adding earlier seasons help?
+
+```{r pooling}
+build_pooled <- function(w, ps, prior) {
+  a <- prior[["a"]]; b <- prior[["b"]]
+  base <- ps |> select(athlete_id, season, fg3m, fg3a)
+  lag1 <- base |> mutate(season = season + 1) |> rename(m1 = fg3m, a1 = fg3a)
+  lag2 <- base |> mutate(season = season + 2) |> rename(m2 = fg3m, a2 = fg3a)
+  base |>
+    left_join(lag1, by = c("athlete_id", "season")) |>
+    left_join(lag2, by = c("athlete_id", "season")) |>
+    mutate(across(c(m1, a1, m2, a2), ~ replace_na(.x, 0)),
+           post_mean = (a + fg3m + w * m1 + w^2 * m2) /
+                       (a + b + fg3a + w * a1 + w^2 * a2)) |>
+    select(athlete_id, season, post_mean)
+}
+
+eval_w <- function(w, seasons) {
+  d <- build_pooled(w, player_season, prior) |>
+    inner_join(next_season, by = c("athlete_id", "season")) |>
+    filter(season %in% seasons)
+  sqrt(weighted.mean((d$post_mean - d$next_raw)^2, d$next_a))
+}
+
+tibble(w = c(0, 0.25, 0.5, 0.75, 1)) |>
+  mutate(`Tuning seasons (2017-22)` = map_dbl(w, eval_w, seasons = 2017:2022),
+         `Test seasons (2023-24)`   = map_dbl(w, eval_w, seasons = 2023:2024)) |>
+  mutate(across(-w, ~ round(100 * .x, 2))) |>
+  kable(caption = "w = 0 is the single-season model. RMSE in percentage points.")
+```
+
+\[Interpret honestly: the gain is modest, and the data can't pin down an exact best w.\]
+
+## Limitations
+
+-   Shot quality is ignored (catch-and-shoot and off-the-dribble threes count the same).
+-   One prior for all players. Position and role likely matter.
+-   Talent is treated as nearly static, and the decay weight is a heuristic.
+-   Survivorship: only players who shot next season are in the test, which may flatter absolute error.
+-   The test covers only two season transitions.
+-   The noise floor is approximate.
+
+## What's next
+
+\[One or two sentences. For example, a state-space model where talent evolves across seasons.\]
+
+## Code and data
+
+Code: \[LINK TO GITHUB REPO\]. Data: ESPN box scores via the `hoopR` package.
