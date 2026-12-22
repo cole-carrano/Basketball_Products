@@ -168,13 +168,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<!--
-BEFORE PUBLISHING:
-1. This file was written without being run. Render it from a fresh R session and fix anything that breaks.
-2. Check hoopR column names (names(box)) and what "season" means (I believe 2025 = 2024-25; verify).
-3. Sanity-check a few players you know against the output.
-4. Replace every [BRACKETED] placeholder with your own words.
--->
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -186,15 +179,15 @@ BEFORE PUBLISHING:
 </div>
 <section id="the-short-version" class="level2">
 <h2 class="anchored" data-anchor-id="the-short-version">The short version</h2>
-<p>[2-3 sentences, no jargon. Lead with the finding. Example shape: “A player who shoots 39% on 100 attempts is probably closer to a 36% shooter. That few shots is mostly luck. Players need roughly 260 attempts before their own numbers count as much as the league average in the estimate.” Replace 260 with the fitted number.]</p>
+<p>A 40% shooter with only 50 attempts probably shoots closer to the league average of 35% with some luck bringing them up to 40%. It takes around 260 shot attempts before a player’s own numbers count as much as the league average.</p>
 </section>
 <section id="the-problem" class="level2">
 <h2 class="anchored" data-anchor-id="the-problem">The problem</h2>
-<p>Raw shooting percentages from small samples are unreliable, and treating them at face value leads to bad decisions. [Explain in your words, with one basketball example a coach would recognize.]</p>
+<p>We can’t always trust a 3P% with a low volume of three point shots. If a player shoots 40% early in the season but then gets injured, how do we know what his true percentage is, or how much to trust the data we have?</p>
 </section>
 <section id="data" class="level2">
 <h2 class="anchored" data-anchor-id="data">Data</h2>
-<p>Regular-season player box scores from <code>hoopR</code>, aggregated to player-seasons. [Note source, seasons covered, and that “attempts” means 3PA.]</p>
+<p>Regular-season player box scores from <code>hoopR</code>, aggregated to player-seasons. Data covers 2015-2025. “Attempts” refers to three-pointers attempted.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -238,11 +231,11 @@ BEFORE PUBLISHING:
 </div>
 </div>
 </div>
-<p>[One sentence on what the funnel shows.]</p>
+<p>Funnel graph shows that at low attempts, raw percentage is very variable; the more attempts, the tighter the raw 3P% spread.</p>
 </section>
 <section id="the-model" class="level2">
 <h2 class="anchored" data-anchor-id="the-model">The model</h2>
-<p>Each player has a hidden true 3P% talent. His makes are binomial given that talent. Talent across the league follows a beta distribution (the prior), estimated from the data. Combining a player’s results with the prior gives a weighted average of his raw percentage and the league mean. More attempts means more weight on him.</p>
+<p>Each player has a hidden true 3P%. We estimate a prior (following a beta distribution) based on data from around the league. We combine a player’s data with the league prior to estimate his actual percentage; more shot attempts means more weight on the player’s data.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -264,7 +257,7 @@ BEFORE PUBLISHING:
 <span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>talent_sd  <span class="ot">&lt;-</span> <span class="fu">sqrt</span>(prior_mean <span class="sc">*</span> (<span class="dv">1</span> <span class="sc">-</span> prior_mean) <span class="sc">/</span> (prior_n <span class="sc">+</span> <span class="dv">1</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </details>
 </div>
-<p>The fitted league mean is <strong>35.1%</strong>, the prior is worth about <strong>259 attempts</strong>, and true talent has a standard deviation of about <strong>3 points</strong>. At 259 attempts a player’s own data and the prior carry equal weight. That is a gradual handoff, not a cutoff.</p>
+<p>The league mean from 2015-2022 is <strong>35.1%</strong> with a standard deviation of about <strong>3 points</strong>. At 259 attempts, a player’s attempts carry equal weight as the prior in estimating his true 3P%.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -285,7 +278,7 @@ BEFORE PUBLISHING:
 <span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="at">alpha =</span> <span class="fl">0.7</span>) <span class="sc">+</span></span>
 <span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_color_viridis_c</span>(<span class="at">trans =</span> <span class="st">"log10"</span>, <span class="at">name =</span> <span class="st">"3PA"</span>) <span class="sc">+</span></span>
 <span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">"Raw 3P%"</span>, <span class="at">y =</span> <span class="st">"Shrunk estimate"</span>,</span>
-<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>       <span class="at">title =</span> <span class="fu">paste</span>(<span class="st">"Season"</span>, latest, <span class="st">": low-volume shooters are pulled hardest toward the mean"</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>       <span class="at">title =</span> <span class="fu">paste</span>(latest,<span class="st">"Season"</span>, <span class="st">": low-volume shooters are pulled hardest toward the mean"</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </details>
 <div class="cell-output-display">
 <div>
@@ -295,6 +288,7 @@ BEFORE PUBLISHING:
 </div>
 </div>
 </div>
+<p>The dashed line is 1:1. Players with above average raw % get their shrunken estimate pulled down towards the league average; players with below average raw % get pulled up towards the league average. Shot attempts determine how much they get pulled: Players with more attempts (lighter colors) are closer to the 1:1 line meaning their raw percentage is closer to their shrunken estimate (we trust their data more). Players with less attempts (darker colors) are farther from the 1:1 line because their shrunken estimates are pulled more to the league average of 35%.</p>
 </section>
 <section id="who-regresses-the-most" class="level2">
 <h2 class="anchored" data-anchor-id="who-regresses-the-most">Who regresses the most?</h2>
@@ -631,7 +625,7 @@ BEFORE PUBLISHING:
     }
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
-        var filterRegex = new RegExp('/' + window.location.host + '/');
+        var filterRegex = new RegExp("https:\/\/cole-carrano\.github\.io\/Basketball_Products\/");
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }
