@@ -124,7 +124,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#data" id="toc-data" class="nav-link" data-scroll-target="#data">Data</a></li>
   <li><a href="#why-raw-percentages-mislead" id="toc-why-raw-percentages-mislead" class="nav-link" data-scroll-target="#why-raw-percentages-mislead">Why raw percentages mislead</a></li>
   <li><a href="#the-model" id="toc-the-model" class="nav-link" data-scroll-target="#the-model">The model</a></li>
-  <li><a href="#who-regresses-the-most" id="toc-who-regresses-the-most" class="nav-link" data-scroll-target="#who-regresses-the-most">Who regresses the most?</a></li>
+  <li><a href="#who-get-pulled-the-most" id="toc-who-get-pulled-the-most" class="nav-link" data-scroll-target="#who-get-pulled-the-most">Who get pulled the most?</a></li>
   <li><a href="#does-it-work-out-of-sample-test" id="toc-does-it-work-out-of-sample-test" class="nav-link" data-scroll-target="#does-it-work-out-of-sample-test">Does it work? Out-of-sample test</a></li>
   <li><a href="#does-adding-earlier-seasons-help" id="toc-does-adding-earlier-seasons-help" class="nav-link" data-scroll-target="#does-adding-earlier-seasons-help">Does adding earlier seasons help?</a></li>
   <li><a href="#limitations" id="toc-limitations" class="nav-link" data-scroll-target="#limitations">Limitations</a></li>
@@ -179,7 +179,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <section id="the-short-version" class="level2">
 <h2 class="anchored" data-anchor-id="the-short-version">The short version</h2>
-<p>A 40% shooter with only 50 attempts probably shoots closer to the league average of 35% with some luck bringing them up to 40%. It takes around 260 shot attempts before a player’s own numbers count as much as the league average.</p>
+<p>A 40% shooter with only 50 attempts probably shoots closer to the league average of 35% with some luck bringing them up to 40%. It takes around 260 shot attempts before a player’s own numbers count as much as the league average in estimating their real percentage.</p>
 </section>
 <section id="the-problem" class="level2">
 <h2 class="anchored" data-anchor-id="the-problem">The problem</h2>
@@ -278,7 +278,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="at">alpha =</span> <span class="fl">0.7</span>) <span class="sc">+</span></span>
 <span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_color_viridis_c</span>(<span class="at">trans =</span> <span class="st">"log10"</span>, <span class="at">name =</span> <span class="st">"3PA"</span>) <span class="sc">+</span></span>
 <span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">"Raw 3P%"</span>, <span class="at">y =</span> <span class="st">"Shrunk estimate"</span>,</span>
-<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>       <span class="at">title =</span> <span class="fu">paste</span>(latest,<span class="st">"Season"</span>, <span class="st">": low-volume shooters are pulled hardest toward the mean"</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>       <span class="at">title =</span> <span class="fu">paste</span>(latest,<span class="st">"Season"</span>, <span class="st">": Shrunken Estimates Vs Raw Percentage"</span>))</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </details>
 <div class="cell-output-display">
 <div>
@@ -288,11 +288,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </div>
-<p>The dashed line is 1:1. Players with above average raw % get their shrunken estimate pulled down towards the league average; players with below average raw % get pulled up towards the league average. Shot attempts determine how much they get pulled: Players with more attempts (lighter colors) are closer to the 1:1 line meaning their raw percentage is closer to their shrunken estimate (we trust their data more). Players with less attempts (darker colors) are farther from the 1:1 line because their shrunken estimates are pulled more to the league average of 35%.</p>
+<p>A combination of the <strong>league prior and the players raw % create his “shrunk estimate”</strong>. The dashed line is 1:1. Players with above average raw % get their shrunken estimate pulled down towards the league average; players with below average raw % get pulled up towards the league average. Shot attempts determine how much they get pulled: Players with more attempts (lighter colors) are closer to the 1:1 line meaning their raw percentage is closer to their shrunken estimate (we trust their data more). Players with less attempts (darker colors) are farther from the 1:1 line because their shrunken estimates are pulled more to the league average of 35%.</p>
 </section>
-<section id="who-regresses-the-most" class="level2">
-<h2 class="anchored" data-anchor-id="who-regresses-the-most">Who regresses the most?</h2>
-<div class="cell">
+<section id="who-get-pulled-the-most" class="level2">
+<h2 class="anchored" data-anchor-id="who-get-pulled-the-most">Who get pulled the most?</h2>
 <details class="code-fold">
 <summary>Code</summary>
 <div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>ps <span class="sc">|&gt;</span></span>
@@ -304,10 +303,24 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>            <span class="at">Raw =</span> scales<span class="sc">::</span><span class="fu">percent</span>(raw, <span class="fl">0.1</span>),</span>
 <span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>            <span class="at">Estimate =</span> scales<span class="sc">::</span><span class="fu">percent</span>(post_mean, <span class="fl">0.1</span>),</span>
 <span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">90% interval</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">paste0</span>(scales<span class="sc">::</span><span class="fu">percent</span>(lo, <span class="fl">0.1</span>), <span class="st">" to "</span>, scales<span class="sc">::</span><span class="fu">percent</span>(hi, <span class="fl">0.1</span>))) <span class="sc">|&gt;</span></span>
-<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">kable</span>()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">kable</span>(<span class="at">caption =</span> <span class="st">"Pulled Down the Most"</span>)</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>ps <span class="sc">|&gt;</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(season <span class="sc">==</span> latest, fg3a <span class="sc">&gt;=</span> <span class="dv">150</span>) <span class="sc">|&gt;</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">gap =</span> raw <span class="sc">-</span> post_mean) <span class="sc">|&gt;</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(gap) <span class="sc">|&gt;</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">slice_head</span>(<span class="at">n =</span> <span class="dv">10</span>) <span class="sc">|&gt;</span></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">transmute</span>(<span class="at">Player =</span> athlete_display_name, <span class="at">Attempts =</span> fg3a,</span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>            <span class="at">Raw =</span> scales<span class="sc">::</span><span class="fu">percent</span>(raw, <span class="fl">0.1</span>),</span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>            <span class="at">Estimate =</span> scales<span class="sc">::</span><span class="fu">percent</span>(post_mean, <span class="fl">0.1</span>),</span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">90% interval</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">paste0</span>(scales<span class="sc">::</span><span class="fu">percent</span>(lo, <span class="fl">0.1</span>), <span class="st">" to "</span>, scales<span class="sc">::</span><span class="fu">percent</span>(hi, <span class="fl">0.1</span>))) <span class="sc">|&gt;</span></span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a>  <span class="fu">kable</span>(<span class="at">caption =</span> <span class="st">"Pulled Up the Most"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </details>
+<div class="quarto-layout-panel" data-layout-ncol="2">
+<div class="quarto-layout-row">
+<div class="cell quarto-layout-cell" style="flex-basis: 50.0%;justify-content: center;">
 <div class="cell-output-display">
 <table class="caption-top table table-sm table-striped small">
+<caption>Pulled Down the Most</caption>
 <thead>
 <tr class="header">
 <th style="text-align: left;">Player</th>
@@ -392,11 +405,107 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </table>
 </div>
 </div>
-<p>[Frame as estimates with intervals, not predictions. Don’t over-interpret individual names.]</p>
+<div class="cell quarto-layout-cell" style="flex-basis: 50.0%;justify-content: center;">
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<caption>Pulled Up the Most</caption>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Player</th>
+<th style="text-align: right;">Attempts</th>
+<th style="text-align: left;">Raw</th>
+<th style="text-align: left;">Estimate</th>
+<th style="text-align: left;">90% interval</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Wendell Carter Jr.</td>
+<td style="text-align: right;">158</td>
+<td style="text-align: left;">23.4%</td>
+<td style="text-align: left;">30.7%</td>
+<td style="text-align: left;">27.0% to 34.4%</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Ronald Holland II</td>
+<td style="text-align: right;">151</td>
+<td style="text-align: left;">23.8%</td>
+<td style="text-align: left;">30.9%</td>
+<td style="text-align: left;">27.2% to 34.7%</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Isaiah Collier</td>
+<td style="text-align: right;">169</td>
+<td style="text-align: left;">24.9%</td>
+<td style="text-align: left;">31.0%</td>
+<td style="text-align: left;">27.4% to 34.8%</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Jonathan Isaac</td>
+<td style="text-align: right;">151</td>
+<td style="text-align: left;">25.8%</td>
+<td style="text-align: left;">31.7%</td>
+<td style="text-align: left;">27.9% to 35.5%</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Ricky Council IV</td>
+<td style="text-align: right;">213</td>
+<td style="text-align: left;">25.8%</td>
+<td style="text-align: left;">30.9%</td>
+<td style="text-align: left;">27.4% to 34.4%</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Cody Martin</td>
+<td style="text-align: right;">151</td>
+<td style="text-align: left;">28.5%</td>
+<td style="text-align: left;">32.6%</td>
+<td style="text-align: left;">28.9% to 36.5%</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Naji Marshall</td>
+<td style="text-align: right;">218</td>
+<td style="text-align: left;">27.5%</td>
+<td style="text-align: left;">31.6%</td>
+<td style="text-align: left;">28.2% to 35.2%</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Scottie Barnes</td>
+<td style="text-align: right;">280</td>
+<td style="text-align: left;">27.1%</td>
+<td style="text-align: left;">31.0%</td>
+<td style="text-align: left;">27.7% to 34.3%</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Tidjane Salaun</td>
+<td style="text-align: right;">205</td>
+<td style="text-align: left;">28.3%</td>
+<td style="text-align: left;">32.1%</td>
+<td style="text-align: left;">28.6% to 35.7%</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Bilal Coulibaly</td>
+<td style="text-align: right;">224</td>
+<td style="text-align: left;">28.1%</td>
+<td style="text-align: left;">31.8%</td>
+<td style="text-align: left;">28.4% to 35.4%</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+<p><strong>Which players raw % are furthest from their shrunken %?</strong> The table on the left shows players with high raw % whose true % estimate is pulled down towards the league average. The table on the right shows players with low raw % whose true % estimate is pulled up towards the league average.</p>
 </section>
 <section id="does-it-work-out-of-sample-test" class="level2">
 <h2 class="anchored" data-anchor-id="does-it-work-out-of-sample-test">Does it work? Out-of-sample test</h2>
-<p>The prior was fit on seasons through 2022. For each player-season from 2023 on, I compare how well each method predicts the same player’s raw 3P% the following season, weighting by next season’s attempts.</p>
+<p>The prior was fit on data from 2015 through 2022, but how well can the shrunken estimate predict future year 3P%? For each player-season from 2023 on, I compare how well each method predicts the same player’s raw 3P% the following season, weighting by next season’s attempts.</p>
+<p>Methods:</p>
+<ul>
+<li><p>“Raw 3P%” - Uses last year’s raw % to predict next year</p></li>
+<li><p>“League Average Only” - Predicts next year’s % as the league average</p></li>
+<li><p>“Shrunk Estimate” - Weighted average of last season’s % (by attempts) to determine how much prediction is pulled towards league average</p></li>
+</ul>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -454,7 +563,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </table>
 </div>
 </div>
-<p>The noise floor is <strong>3.45 points</strong>. It is the error a perfect model would still show, because next season’s raw percentage has its own luck baked in. “Talent error” removes it. [Interpret: raw did worse than guessing the league average. Say why in your own words.]</p>
+<p>A perfect model would still have some error because next season’s raw % will still have some luck included. That error is <em>3.45 points</em><strong>.</strong> “Talent error” removes it. <strong>Results</strong>: Using raw % performs worse that guessing the league average, and the using the shrunken estimate performs the best.</p>
 </section>
 <section id="does-adding-earlier-seasons-help" class="level2">
 <h2 class="anchored" data-anchor-id="does-adding-earlier-seasons-help">Does adding earlier seasons help?</h2>
@@ -528,26 +637,24 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </table>
 </div>
 </div>
-<p>[Interpret honestly: the gain is modest, and the data can’t pin down an exact best w.]</p>
+<p>I tested different weights for previous seasons 3P% on predictions; the higher the w, the more weight. Results suggest a modest improvement with more weight, but we can’t be sure of the best weight (w) between 0.5 and 1.0?</p>
 </section>
 <section id="limitations" class="level2">
 <h2 class="anchored" data-anchor-id="limitations">Limitations</h2>
 <ul>
-<li>Shot quality is ignored (catch-and-shoot and off-the-dribble threes count the same).</li>
+<li>Shot quality is ignored (catch-and-shoot vs.&nbsp;off-the-dribble threes or contested vs uncontested).</li>
 <li>One prior for all players. Position and role likely matter.</li>
-<li>Talent is treated as nearly static, and the decay weight is a heuristic.</li>
 <li>Survivorship: only players who shot next season are in the test, which may flatter absolute error.</li>
 <li>The test covers only two season transitions.</li>
-<li>The noise floor is approximate.</li>
 </ul>
 </section>
 <section id="whats-next" class="level2">
 <h2 class="anchored" data-anchor-id="whats-next">What’s next</h2>
-<p>[One or two sentences. For example, a state-space model where talent evolves across seasons.]</p>
+<p>Thinking about exploring state-space model where talent changes from season to season</p>
 </section>
 <section id="code-and-data" class="level2">
 <h2 class="anchored" data-anchor-id="code-and-data">Code and data</h2>
-<p>Code: [LINK TO GITHUB REPO]. Data: ESPN box scores via the <code>hoopR</code> package.</p>
+<p>Code: <a href="https://github.com/cole-carrano/Basketball_Products" class="uri">https://github.com/cole-carrano/Basketball_Products</a>. Data: ESPN box scores via the <code>hoopR</code> package.</p>
 
 
 </section>
