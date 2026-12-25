@@ -5,16 +5,6 @@ author: "Cole Carrano"
 date: 12/21/2026
 ---
 
-```{=html}
-<!--
-BEFORE PUBLISHING:
-1. This file was written without being run. Render it from a fresh R session and fix anything that breaks.
-2. Check hoopR column names (names(box)) and what "season" means (I believe 2025 = 2024-25; verify).
-3. Sanity-check a few players you know against the output.
-4. Replace every [BRACKETED] placeholder with your own words.
--->
-```
-
 ```{r setup}
 library(hoopR)
 library(tidyverse)
@@ -24,15 +14,15 @@ theme_set(theme_minimal(base_size = 13))
 
 ## The short version
 
-\[2-3 sentences, no jargon. Lead with the finding. Example shape: "A player who shoots 39% on 100 attempts is probably closer to a 36% shooter. That few shots is mostly luck. Players need roughly `r 260` attempts before their own numbers count as much as the league average in the estimate." Replace 260 with the fitted number.\]
+A 40% shooter with only 50 attempts probably shoots closer to the league average of 35% with some luck bringing them up to 40%. It takes around 260 shot attempts before a player's own numbers count as much as the league average in estimating their real percentage.
 
 ## The problem
 
-Raw shooting percentages from small samples are unreliable, and treating them at face value leads to bad decisions. \[Explain in your words, with one basketball example a coach would recognize.\]
+We can't always trust a 3P% with a low volume of three point shots. If a player shoots 40% early in the season but then gets injured, how do we know what his true percentage is, or how much to trust the data we have?
 
 ## Data
 
-Regular-season player box scores from `hoopR`, aggregated to player-seasons. \[Note source, seasons covered, and that "attempts" means 3PA.\]
+Regular-season player box scores from `hoopR`, aggregated to player-seasons. Data covers 2015-2025. "Attempts" refers to three-pointers attempted.
 
 ```{r data}
 dir.create("data", showWarnings = FALSE)
@@ -65,11 +55,11 @@ ggplot(player_season, aes(fg3a, raw)) +
        title = "Raw 3P% is mostly noise at low attempts")
 ```
 
-\[One sentence on what the funnel shows.\]
+Funnel graph shows that at low attempts, raw percentage is very variable; the more attempts, the tighter the raw 3P% spread.
 
 ## The model
 
-Each player has a hidden true 3P% talent. His makes are binomial given that talent. Talent across the league follows a beta distribution (the prior), estimated from the data. Combining a player's results with the prior gives a weighted average of his raw percentage and the league mean. More attempts means more weight on him.
+Each player has a hidden true 3P%. We estimate a prior (following a beta distribution) based on data from around the league. We combine a player's data with the league prior to estimate his actual percentage; more shot attempts means more weight on the player's data.
 
 ```{r prior}
 fit_beta_prior <- function(x, n) {
@@ -90,7 +80,7 @@ prior_n    <- a0 + b0
 talent_sd  <- sqrt(prior_mean * (1 - prior_mean) / (prior_n + 1))
 ```
 
-The fitted league mean is **`r round(100 * prior_mean, 1)`%**, the prior is worth about **`r round(prior_n)` attempts**, and true talent has a standard deviation of about **`r round(100 * talent_sd, 1)` points**. At `r round(prior_n)` attempts a player's own data and the prior carry equal weight. That is a gradual handoff, not a cutoff.
+The league mean from 2015-2022 is **`r round(100 * prior_mean, 1)`%** with a standard deviation of about **`r round(100 * talent_sd, 1)` points**. At `r round(prior_n)` attempts, a player's attempts carry equal weight as the prior in estimating his true 3P%.
 
 ```{r posterior}
 posterior <- function(df, prior) {
@@ -110,12 +100,15 @@ ps |>
   geom_point(alpha = 0.7) +
   scale_color_viridis_c(trans = "log10", name = "3PA") +
   labs(x = "Raw 3P%", y = "Shrunk estimate",
-       title = paste("Season", latest, ": low-volume shooters are pulled hardest toward the mean"))
+       title = paste(latest,"Season", ": Shrunken Estimates Vs Raw Percentage"))
 ```
 
-## Who regresses the most?
+A combination of the **league prior and the players raw % create his "shrunk estimate"**. The dashed line is 1:1. Players with above average raw % get their shrunken estimate pulled down towards the league average; players with below average raw % get pulled up towards the league average. Shot attempts determine how much they get pulled: Players with more attempts (lighter colors) are closer to the 1:1 line meaning their raw percentage is closer to their shrunken estimate (we trust their data more). Players with less attempts (darker colors) are farther from the 1:1 line because their shrunken estimates are pulled more to the league average of 35%.
 
-```{r hook}
+## Who get pulled the most?
+
+::: {layout-ncol="2"}
+```{r hook-desc}
 ps |>
   filter(season == latest, fg3a >= 150) |>
   mutate(gap = raw - post_mean) |>
@@ -125,14 +118,36 @@ ps |>
             Raw = scales::percent(raw, 0.1),
             Estimate = scales::percent(post_mean, 0.1),
             `90% interval` = paste0(scales::percent(lo, 0.1), " to ", scales::percent(hi, 0.1))) |>
-  kable()
+  kable(caption = "Pulled Down the Most")
 ```
 
-\[Frame as estimates with intervals, not predictions. Don't over-interpret individual names.\]
+```{r hook-asc}
+ps |>
+  filter(season == latest, fg3a >= 150) |>
+  mutate(gap = raw - post_mean) |>
+  arrange(gap) |>
+  slice_head(n = 10) |>
+  transmute(Player = athlete_display_name, Attempts = fg3a,
+            Raw = scales::percent(raw, 0.1),
+            Estimate = scales::percent(post_mean, 0.1),
+            `90% interval` = paste0(scales::percent(lo, 0.1), " to ", scales::percent(hi, 0.1))) |>
+  kable(caption = "Pulled Up the Most")
+```
+:::
+
+**Which players raw % are furthest from their shrunken %?** The table on the left shows players with high raw % whose true % estimate is pulled down towards the league average. The table on the right shows players with low raw % whose true % estimate is pulled up towards the league average.
 
 ## Does it work? Out-of-sample test
 
-The prior was fit on seasons through 2022. For each player-season from 2023 on, I compare how well each method predicts the same player's raw 3P% the following season, weighting by next season's attempts.
+The prior was fit on data from 2015 through 2022, but how well can the shrunken estimate predict future year 3P%? For each player-season from 2023 on, I compare how well each method predicts the same player's raw 3P% the following season, weighting by next season's attempts.
+
+Methods:
+
+-   "Raw 3P%" - Uses last year's raw % to predict next year
+
+-   "League Average Only" - Predicts next year's % as the league average
+
+-   "Shrunk Estimate" - Weighted average of last season's % (by attempts) to determine how much prediction is pulled towards league average
 
 ```{r validation}
 next_season <- player_season |>
@@ -160,7 +175,7 @@ results |>
   kable(caption = "Percentage points. Noise floor shown separately below.")
 ```
 
-The noise floor is **`r round(100 * noise_floor, 2)` points**. It is the error a perfect model would still show, because next season's raw percentage has its own luck baked in. "Talent error" removes it. \[Interpret: raw did worse than guessing the league average. Say why in your own words.\]
+A perfect model would still have some error because next season's raw % will still have some luck included. That error is *`r round(100 * noise_floor, 2)` points***.** "Talent error" removes it. **Results**: Using raw % performs worse that guessing the league average, and the using the shrunken estimate performs the best.
 
 ## Does adding earlier seasons help?
 
@@ -193,21 +208,19 @@ tibble(w = c(0, 0.25, 0.5, 0.75, 1)) |>
   kable(caption = "w = 0 is the single-season model. RMSE in percentage points.")
 ```
 
-\[Interpret honestly: the gain is modest, and the data can't pin down an exact best w.\]
+I tested different weights for previous seasons 3P% on predictions; the higher the w, the more weight. Results suggest a modest improvement with more weight, but we can't be sure of the best weight (w) between 0.5 and 1.0?
 
 ## Limitations
 
--   Shot quality is ignored (catch-and-shoot and off-the-dribble threes count the same).
+-   Shot quality is ignored (catch-and-shoot vs. off-the-dribble threes or contested vs uncontested).
 -   One prior for all players. Position and role likely matter.
--   Talent is treated as nearly static, and the decay weight is a heuristic.
 -   Survivorship: only players who shot next season are in the test, which may flatter absolute error.
 -   The test covers only two season transitions.
--   The noise floor is approximate.
 
 ## What's next
 
-\[One or two sentences. For example, a state-space model where talent evolves across seasons.\]
+Thinking about exploring state-space model where talent changes from season to season
 
 ## Code and data
 
-Code: \[LINK TO GITHUB REPO\]. Data: ESPN box scores via the `hoopR` package.
+Code: <https://github.com/cole-carrano/Basketball_Products>. Data: ESPN box scores via the `hoopR` package.
