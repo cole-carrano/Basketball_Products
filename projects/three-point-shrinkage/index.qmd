@@ -25,8 +25,9 @@ We can't always trust a 3P% with a low volume of three point shots. If a player 
 Regular-season player box scores from `hoopR`, aggregated to player-seasons. Data covers 2015-2025. "Attempts" refers to three-pointers attempted.
 
 ```{r data}
-dir.create("data", showWarnings = FALSE)
-cache <- "data/player_season.rds"
+library(here)
+dir.create(here("data"), showWarnings = FALSE)
+cache <- here("data", "player_season.rds")
 
 if (file.exists(cache)) {
   player_season <- readRDS(cache)
