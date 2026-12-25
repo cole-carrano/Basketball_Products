@@ -1,13 +1,28 @@
 project:
   type: website
+  render:
+    - index.qmd
+    - projects/three-point-shrinkage/index.qmd
+    # Add new project pages here when they're ready to publish:
+    # - projects/minutes-scaling/index.qmd
 
 execute:
-  freeze: auto     # re-run code only when a chunk changes; saves results in _freeze/
+  freeze: auto
   warning: false
   message: false
 
 website:
-  title: "NBA 3P% Shrinkage"
+  title: "Basketball Analytics"
+  navbar:
+    left:
+      - href: index.qmd
+        text: Home
+      - text: Projects
+        menu:
+          - href: projects/three-point-shrinkage/index.qmd
+            text: "3P% shrinkage"
+          # - href: projects/minutes-scaling/index.qmd
+          #   text: "Minutes and production"
 
 format:
   html:

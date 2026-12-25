@@ -1,0 +1,106 @@
+---
+title: "Do stats scale with minutes?"
+subtitle: "[Working title]"
+author: "YOUR NAME"
+date: today
+---
+
+<!--
+DRAFT. Not in the _quarto.yml render list yet, so it will not be published.
+Written without being run: check names(box) and fix column names first.
+-->
+
+```{r setup}
+library(hoopR)
+library(tidyverse)
+library(here)
+library(knitr)
+theme_set(theme_minimal(base_size = 13))
+```
+
+## Question
+
+[In your words: if a low-minutes player's role grows, how much of his per-minute production carries over?]
+
+## Data: one row per player-game
+
+```{r data}
+dir.create(here("data"), showWarnings = FALSE)
+cache <- here("data", "player_games.rds")
+
+if (file.exists(cache)) {
+  games <- readRDS(cache)
+} else {
+  box <- load_nba_player_box(seasons = 2015:2025)
+  # names(box)   # CHECK: minutes, points, rebounds, assists, starter, game_id, team_id, game_date
+  games <- box |>
+    filter(season_type == 2) |>
+    transmute(season, game_id, game_date, team_id, athlete_id, athlete_display_name,
+              starter,
+              minutes  = as.numeric(minutes),
+              points   = as.numeric(points),
+              rebounds = as.numeric(rebounds),
+              assists  = as.numeric(assists)) |>
+    filter(!is.na(minutes), minutes > 0)
+  saveRDS(games, cache)
+}
+```
+
+## Step 1: per-36 production by minutes played (all players pooled)
+
+If production scaled linearly with minutes, these lines would be flat.
+
+```{r bucket}
+bucketed <- games |>
+  mutate(min_bucket = cut(minutes, c(0, 10, 20, 30, 40, Inf), right = FALSE,
+                          labels = c("<10", "10-19", "20-29", "30-39", "40+"))) |>
+  group_by(min_bucket) |>
+  summarise(n_games = n(),
+            across(c(points, rebounds, assists), ~ 36 * sum(.x) / sum(minutes))) |>
+  pivot_longer(-c(min_bucket, n_games), names_to = "stat", values_to = "per36")
+
+ggplot(bucketed, aes(min_bucket, per36, group = stat, color = stat)) +
+  geom_line() + geom_point() +
+  labs(x = "Minutes played in game", y = "Per-36 production", color = NULL)
+```
+
+**Do not over-read this.** It mixes *different kinds of players* (stars play 35+, deep bench plays under 10),
+so the lines reflect who plays big minutes, not what happens when one player's minutes rise. Step 2 fixes
+that part.
+
+## Step 2: each player against himself
+
+For each player-season (40+ games), compare his per-minute rate in games where he played more than
+his own median minutes against games where he played fewer.
+
+```{r within}
+within <- games |>
+  filter(minutes >= 5) |>
+  group_by(athlete_id, season) |>
+  filter(n() >= 40) |>
+  mutate(high = minutes > median(minutes)) |>
+  group_by(athlete_id, athlete_display_name, season, high) |>
+  summarise(across(c(points, rebounds, assists), ~ sum(.x) / sum(minutes)), .groups = "drop") |>
+  pivot_longer(c(points, rebounds, assists), names_to = "stat", values_to = "rate") |>
+  pivot_wider(names_from = high, values_from = rate, names_prefix = "high_") |>
+  filter(high_FALSE > 0) |>
+  mutate(ratio = high_TRUE / high_FALSE)
+
+within |>
+  group_by(stat) |>
+  summarise(n = n(), median_ratio = median(ratio), q25 = quantile(ratio, .25), q75 = quantile(ratio, .75)) |>
+  kable(digits = 3)
+```
+
+A ratio of 1 means the per-minute rate is the same in his high-minute and low-minute games. Above 1 means
+higher-minute games have *higher* per-minute production.
+
+**Why this is still not the answer:** a player's minutes vary within a season for reasons tied to the
+production itself (blowouts, foul trouble, playing well, injuries). Games with high minutes are not a random
+sample of games. This step shows the size of the effect to be explained. It does not identify the cause.
+
+## Next steps
+
+1. Fit a mixed model with player random effects and log(minutes) as a predictor (elasticity).
+2. Restrict to games where a teammate at the same position was out (the Kolek scenario).
+3. Shrink low-minute rates the same way as in the 3P% project.
